@@ -31,9 +31,13 @@ h3{margin:22px 4px 10px;font-size:17px;color:#34404d}
 .item:last-child{border-bottom:none}
 .circle{width:36px;height:36px;border-radius:50%;border:3px solid #cfe3e0;display:flex;align-items:center;justify-content:center;color:var(--ok);font-size:16px;flex:none}
 .circle.done{border-color:var(--ok);background:#eef7f5}
-.ar{font-size:22px;direction:rtl;margin-left:auto}
+.ar{font-size:22px;direction:rtl;text-align:right}
+.form{padding:12px 0;border-bottom:1px solid #f0f3f6;text-align:center}
+.form:last-child{border-bottom:none}
+.form .ar{font-size:30px;text-align:center}
 button,.btn{background:var(--p);color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:15px;cursor:pointer}
 button.ghost{background:#fff;color:var(--p);border:1px solid var(--p)}
+button.danger{background:#fff;color:#c94f4f;border:1px solid #c94f4f}
 textarea{width:100%;border:1px solid var(--bd);border-radius:12px;padding:10px;font:inherit}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;padding:8px 0 10px}
 nav a{flex:1;font-size:12px;color:var(--mu);text-align:center;cursor:pointer}
@@ -55,7 +59,7 @@ const LS='hafiza-v1';
 let S=JSON.parse(localStorage.getItem(LS)||'null')||{words:[],done:{},tests:[],media:{}};
 function save(){localStorage.setItem(LS,JSON.stringify(S))}
 
-// Medya dosyaları IndexedDB'de tutulur (büyük videolar için)
+// Medya dosyaları IndexedDB'de tutulur
 let DB;
 const dbp=new Promise((res,rej)=>{
   const r=indexedDB.open('hafiza',1);
@@ -76,6 +80,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const countDone=(a,b)=>{let n=0;for(let i=a;i<b;i++)if(S.done[i])n++;return n};
 const pct=(n,d)=>d?Math.round(n*100/d):0;
+// Kelimenin ana (mazi) biçimi; eski kayıtlarda ar alanı kullanılır
+const arOf=w=>(w.forms&&w.forms.length)?w.forms[0]:w.ar;
 
 function go(v,a){stack.push([view,arg]);view=v;arg=a??null;render();window.scrollTo(0,0)}
 function goBack(){const p=stack.pop();if(p){view=p[0];arg=p[1]}else{view='home';arg=null}render()}
@@ -147,17 +153,19 @@ function vList(){
     const w=S.words[i],full=!!S.done[i];
     h+=`<div class="item" onclick="go('word',${i})">
       <div class="circle ${full?'done':''}" onclick="event.stopPropagation();toggleDone(${i})">${full?'✓':''}</div>
-      <div><div>${esc(w.tr)}</div>${S.media&&S.media[i]?'<div class="mu">▶ medya var</div>':''}</div>
-      <div class="ar">${esc(w.ar)}</div></div>`;
+      <div style="flex:1"><div>${esc(w.tr)}</div>${S.media&&S.media[i]?'<div class="mu">▶ medya var</div>':''}</div>
+      <div class="ar">${esc(arOf(w))}</div></div>`;
   }
   return `<div class="card" style="padding:0">${h}</div>`;
 }
 
 function vWord(){
   const i=arg,w=S.words[i];
-  return `<div class="card" style="text-align:center">
-      <div class="ar" style="font-size:34px;margin:0 0 8px;display:block;text-align:center">${esc(w.ar)}</div>
-      <div style="font-size:18px">${esc(w.tr)}</div></div>
+  const forms=(w.forms&&w.forms.length)?w.forms:[w.ar];
+  const labels=forms.length===3?['Mazi','Muzari','Masdar']:forms.map((_,k)=>k===0?'Kelime':'');
+  const formsHtml=forms.map((f,k)=>`<div class="form"><div class="ar">${esc(f)}</div><div class="mu">${labels[k]}</div></div>`).join('');
+  return `<div class="card" style="padding:0 16px">${formsHtml}</div>
+    <div class="card" style="text-align:center;font-size:18px">${esc(w.tr)}</div>
     <div class="card"><div class="mu">Kelime videosu veya sesi</div>
       <div id="player" class="mu" style="margin-top:8px">Yükleniyor…</div>
       <div style="margin-top:12px"><input type="file" accept="video/*,audio/*" onchange="addMedia(${i},this.files[0])"></div></div>
@@ -213,7 +221,7 @@ function vQuiz(){
   }
   const q=Q.qs[Q.i],w=S.words[q.idx];
   let h=`<div class="card" style="text-align:center"><div class="mu">${Q.i+1} / ${Q.qs.length}</div>
-    <div class="ar" style="font-size:34px;margin:14px 0;display:block;text-align:center">${esc(w.ar)}</div></div>`;
+    <div class="ar" style="font-size:34px;margin:14px 0;text-align:center">${esc(arOf(w))}</div></div>`;
   q.opts.forEach((o,k)=>{
     let cls='opt';
     if(Q.picked!==undefined){if(o===q.ans)cls+=' ok';else if(k===Q.picked)cls+=' bad'}
@@ -237,23 +245,45 @@ function nextQ(){
 
 function vProfile(){
   return `<div class="card"><b>Kelime listesi ekle</b>
-      <div class="mu" style="margin:6px 0 10px">Her satıra bir kelime: Arapça ; Türkçe</div>
-      <textarea id="imp" rows="6" placeholder="كتاب ; kitap"></textarea>
+      <div class="mu" style="margin:6px 0 10px">
+        Üç biçimli fiil: <b>mazi - muzari - masdar ; Türkçe</b><br>
+        Tek biçimli isim: <b>Arapça ; Türkçe</b><br>
+        Örnek: قَالَ - يَقُولُ - قَوْلٌ ; Demek
+      </div>
+      <textarea id="imp" rows="6" placeholder="قَالَ - يَقُولُ - قَوْلٌ ; Demek"></textarea>
       <button style="width:100%;margin-top:10px" onclick="importWords()">Kelimeleri ekle</button>
       <div class="mu" style="margin-top:8px">Şu an ${S.words.length} kelime var.</div></div>
+    <div class="card"><b>Kelimeleri temizle</b>
+      <div class="mu" style="margin:6px 0 10px">Tüm kelimeleri, ilerlemeyi ve test sonuçlarını siler. Medya dosyaları kalır.</div>
+      <button class="danger" style="width:100%" onclick="clearWords()">Tüm kelimeleri sil</button></div>
     <div class="card"><b>İlerlemeyi sıfırla</b>
       <div class="mu" style="margin:6px 0 10px">Tamamlanan işaretleri ve test sonuçlarını siler.</div>
       <button class="ghost" style="width:100%" onclick="resetProgress()">Sıfırla</button></div>`;
 }
+
 function importWords(){
   const lines=$('#imp').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  let added=0;
   for(const l of lines){
     const p=l.split(';');
     if(p.length<2)continue;
-    S.words.push({ar:p[0].trim(),tr:p.slice(1).join(';').trim()});
+    const tr=p.slice(1).join(';').trim();
+    const forms=p[0].split(' - ').map(s=>s.trim()).filter(Boolean);
+    if(!forms.length||!tr)continue;
+    S.words.push({forms,tr});
+    added++;
   }
+  save();
+  alert(added+' kelime eklendi.');
+  render();
+}
+
+function clearWords(){
+  if(!confirm('Tüm kelimeler silinsin mi? Bu işlem geri alınamaz.'))return;
+  S.words=[];S.done={};S.tests=[];S.media={};
   save();render();
 }
+
 function resetProgress(){
   if(confirm('İlerleme ve test sonuçları silinsin mi?')){S.done={};S.tests=[];save();render()}
 }
