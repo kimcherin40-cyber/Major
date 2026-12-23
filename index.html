@@ -428,6 +428,7 @@
 
     <div id="box-type" style="display:none;">
 <div class="card" style="text-align:center;">
+<button id="typeDirBtn" class="pill" style="width:100%" onclick="toggleTypeDir()">Yön: Sayı → Kelime (değiştir)</button>
 <div class="big-num" id="typeNum"></div>
 <input type="text" id="typeInput" class="input-full" placeholder="Kelimeyi yazın" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" style="text-align:center;font-size:1.3rem;margin:12px 0" onkeydown="if(event.key==='Enter')checkTyped()">
 <div id="typeMsg" style="min-height:1.6em;font-weight:700;margin-bottom:10px" aria-live="polite"></div>
@@ -727,21 +728,31 @@ function pickWeightedCard() {
     }
 
     // Hızlı Test Modu
-    let typeDone=false;
+    let typeDone=false,typeRev=false;
+function toggleTypeDir(){
+typeRev=!typeRev;
+document.getElementById('typeDirBtn').textContent='Yön: '+(typeRev?'Kelime → Sayı':'Sayı → Kelime')+' (değiştir)';
+const i=document.getElementById('typeInput');
+i.placeholder=typeRev?'Sayıyı yazın':'Kelimeyi yazın';
+i.inputMode=typeRev?'numeric':'text';
+i.blur();loadType();
+}
 function loadType(){
 currentKey=pickWeightedCard();typeDone=false;
-document.getElementById('typeNum').textContent=currentKey;
+const n=document.getElementById('typeNum');
+n.textContent=typeRev?state.words[currentKey]:currentKey;
+n.style.fontSize=typeRev?'2.2rem':'';
 document.getElementById('typeMsg').textContent='';
 const i=document.getElementById('typeInput');i.value='';i.focus();
 }
 const norm=s=>s.toLocaleLowerCase('tr-TR').replace(/[^a-zçğıöşü]/g,'');
 function checkTyped(){
-const v=norm(document.getElementById('typeInput').value),w=state.words[currentKey],m=document.getElementById('typeMsg');
+const raw=document.getElementById('typeInput').value,v=typeRev?raw.replace(/\D/g,''):norm(raw),w=state.words[currentKey],m=document.getElementById('typeMsg');
 if(!v||typeDone)return;
 typeDone=true;
-const ok=[w,...w.split('/')].some(x=>norm(x)===v);
+const ok=typeRev?(v===currentKey||state.words[v]===w):[w,...w.split('/')].some(x=>norm(x)===v);
 if(ok){state.mastery[currentKey]=Math.min(3,(state.mastery[currentKey]||0)+1);state.todayCount++;}else state.mastery[currentKey]=1;
-m.textContent=ok?'Doğru ✓':'Yanlış. Doğrusu: '+w;
+m.textContent=ok?'Doğru ✓':'Yanlış. Doğrusu: '+(typeRev?currentKey:w);
 m.style.color=ok?'var(--success)':'var(--danger)';
 saveState();
 }
