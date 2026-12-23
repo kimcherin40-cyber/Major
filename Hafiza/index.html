@@ -70,7 +70,7 @@ const dbp=new Promise((res,rej)=>{
 function mget(k){return dbp.then(()=>new Promise(res=>{const q=DB.transaction('media').objectStore('media').get(k);q.onsuccess=()=>res(q.result)}))}
 function mset(k,v){return dbp.then(()=>new Promise(res=>{const t=DB.transaction('media','readwrite');t.objectStore('media').put(v,k);t.oncomplete=()=>res()}))}
 
-const GS=100,SS=10;
+const TOTAL=1000,GS=100,SS=10;
 const TABS=[['home','Ana Sayfa','⌂'],['words','Kelimeler','A'],['classes','Sınıflarım','🎓'],['tests','Testler','?'],['profile','Profil','👤']];
 const TITLES={home:'Ana Sayfa',words:'Kelimeler',classes:'Sınıflarım',tests:'Testler',profile:'Profil',quiz:'Test'};
 let view='home',arg=null,stack=[],Q=null;
@@ -80,7 +80,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const countDone=(a,b)=>{let n=0;for(let i=a;i<b;i++)if(S.done[i])n++;return n};
 const pct=(n,d)=>d?Math.round(n*100/d):0;
-// Kelimenin ana (mazi) biçimi; eski kayıtlarda ar alanı kullanılır
+// Kelimenin ilk (mazi) biçimi; eski kayıtlarda ar alanı kullanılır
 const arOf=w=>(w.forms&&w.forms.length)?w.forms[0]:w.ar;
 
 function go(v,a){stack.push([view,arg]);view=v;arg=a??null;render();window.scrollTo(0,0)}
@@ -103,7 +103,7 @@ function render(){
   renderNav();
   let t=TITLES[view]||'';
   if(view==='list')t=`Kelimeler ${arg.a+1}-${arg.b}`;
-  if(view==='word')t=S.words[arg].tr;
+  if(view==='word')t=`${arg+1}. ${S.words[arg].tr}`;
   $('#title').textContent=t;
   const F={home:vHome,words:vWords,list:vList,word:vWord,classes:vClasses,tests:vTests,quiz:vQuiz,profile:vProfile};
   $('#app').innerHTML=F[view]();
@@ -127,13 +127,13 @@ function vHome(){
 
 function vWords(){
   const n=S.words.length;
-  if(!n)return `<div class="card">Henüz kelime yok. <b>Profil</b> sekmesinden kelime listenizi ekleyin.</div>`;
-  let h='';
-  for(let a=0;a<n;a+=GS){
-    const b=Math.min(a+GS,n),d=countDone(a,b),open=openBlocks.has(a);
+  const note=n?'':'<div class="card mu">Kelimeleri Profil sekmesinden ekleyin. Eklediğiniz kelimeler sırayla 1, 2, 3 ... numaralarına yerleşir.</div>';
+  let h=note;
+  for(let a=0;a<TOTAL;a+=GS){
+    const b=Math.min(a+GS,TOTAL),size=b-a,d=countDone(a,b),open=openBlocks.has(a);
     h+=`<div class="group ${open?'open':''}">
       <div class="top" onclick="toggleBlock(${a})">
-        <div style="flex:1"><b>Kelimeler ${a+1}-${b}</b><div class="mu">${d} / ${b-a}</div><div class="bar"><i style="width:${pct(d,b-a)}%"></i></div></div>
+        <div style="flex:1"><b>Kelimeler ${a+1}-${b}</b><div class="mu">${d} / ${size}</div><div class="bar"><i style="width:${pct(d,size)}%"></i></div></div>
         <div class="mu" style="font-size:20px;margin-left:12px">${open?'⌃':'⌄'}</div>
       </div><div class="sub">`;
     for(let s=a;s<b;s+=SS){
@@ -148,13 +148,20 @@ function vWords(){
 }
 
 function vList(){
-  const {a,b}=arg;let h='';
+  const {a,b}=arg,n=S.words.length;
+  let h='';
   for(let i=a;i<b;i++){
-    const w=S.words[i],full=!!S.done[i];
-    h+=`<div class="item" onclick="go('word',${i})">
-      <div class="circle ${full?'done':''}" onclick="event.stopPropagation();toggleDone(${i})">${full?'✓':''}</div>
-      <div style="flex:1"><div>${esc(w.tr)}</div>${S.media&&S.media[i]?'<div class="mu">▶ medya var</div>':''}</div>
-      <div class="ar">${esc(arOf(w))}</div></div>`;
+    if(i<n){
+      const w=S.words[i],full=!!S.done[i];
+      h+=`<div class="item" onclick="go('word',${i})">
+        <div class="circle ${full?'done':''}" onclick="event.stopPropagation();toggleDone(${i})">${full?'✓':''}</div>
+        <div style="flex:1"><div>${i+1}. ${esc(w.tr)}</div>${S.media&&S.media[i]?'<div class="mu">▶ medya var</div>':''}</div>
+        <div class="ar">${esc(arOf(w))}</div></div>`;
+    }else{
+      h+=`<div class="item" style="opacity:.5">
+        <div class="circle"></div>
+        <div style="flex:1"><div>${i+1}. Kelime eklenmedi</div></div></div>`;
+    }
   }
   return `<div class="card" style="padding:0">${h}</div>`;
 }
