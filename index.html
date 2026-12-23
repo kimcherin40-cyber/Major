@@ -367,7 +367,11 @@
         }
         .toast.show { opacity: 1; }
         :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-    </style>
+    .pic{width:200px;height:200px;margin:8px auto;border-radius:12px;background:#fff3dc;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pic img{max-width:92%;max-height:92%}
+.emo{font-size:6.5rem;line-height:1.2;animation:emo 1.6s ease-in-out infinite}
+@keyframes emo{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg) scale(1.08)}}
+</style>
 </head>
 <body>
 
@@ -410,6 +414,7 @@
         <div class="card flashcard" onclick="flipCard()">
             <span class="srs-tag" id="srsStatus">Yeni Kart</span>
             <button class="icon-btn" onclick="event.stopPropagation(); speakCurrent()" title="Sesli Oku">🔊</button>
+            <div id="fcPic"></div>
             <div class="big-num" id="fcFront">00</div>
             <div class="big-word" id="fcBack" style="display:none;">Sosis</div>
             <div class="phonetic-hint" id="fcHint">Cevabı görmek için dokun</div>
@@ -429,6 +434,7 @@
     <div id="box-type" style="display:none;">
 <div class="card" style="text-align:center;">
 <button id="typeDirBtn" class="pill" style="width:100%" onclick="toggleTypeDir()">Yön: Sayı → Kelime (değiştir)</button>
+<div id="typePic" style="text-align:center"></div>
 <div class="big-num" id="typeNum"></div>
 <input type="text" id="typeInput" class="input-full" placeholder="Kelimeyi yazın" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" style="text-align:center;font-size:1.3rem;margin:12px 0" onkeydown="if(event.key==='Enter')checkTyped()">
 <div id="typeMsg" style="min-height:1.6em;font-weight:700;margin-bottom:10px" aria-live="polite"></div>
@@ -606,7 +612,30 @@ N.forEach((w,i)=>add(String(i+1),w));
         speechRate: 0.95
     };
 
-    function syncKeys(){Object.keys(state.words).forEach(k=>{if(!allKeys.includes(k))allKeys.push(k);});}
+    let groups={};
+    function syncKeys(){
+        Object.keys(state.words).forEach(k=>{if(!allKeys.includes(k))allKeys.push(k);});
+        allKeys.sort((a,b)=>((b[0]==='0')-(a[0]==='0'))||a.length-b.length||a.localeCompare(b));
+        buildRanges();
+    }
+    function buildRanges(){
+        const sel=document.getElementById('rangeSel'),old=sel.value;
+        const zero=allKeys.filter(k=>k[0]==='0'),other=allKeys.filter(k=>k[0]!=='0');
+        groups={all:new Set(allKeys),z:new Set(zero),n:new Set(other)};
+        sel.innerHTML='';
+        const opt=(parent,v,t)=>parent.appendChild(new Option(t,v));
+        opt(sel,'all',`Tüm liste (${allKeys.length})`);
+        [['z',zero,'0 ile başlayanlar'],['n',other,'Diğer sayılar']].forEach(([id,keys,title])=>{
+            const g=document.createElement('optgroup');g.label=title;sel.appendChild(g);
+            opt(g,id,`${title} – hepsi (${keys.length})`);
+            for(let i=0;i<keys.length;i+=25){
+                const part=keys.slice(i,i+25),v=id+i/25;
+                groups[v]=new Set(part);
+                opt(g,v,`${id==='z'?'0’lı':'Diğer'} ${i/25+1}. bölüm: ${part[0]} – ${part[part.length-1]}`);
+            }
+        });
+        sel.value=groups[old]?old:'all';
+    }
     syncKeys();
 
     function addWord(){
@@ -663,7 +692,7 @@ function saveState() {
     }
 
     // Akıllı Kart Seçimi (Zayıf ve yeni kartlara öncelik verir)
-    function inRange(k){const v=document.getElementById('rangeSel').value;if(v==='all')return true;if(v==='z2'||v==='z3')return k[0]==='0'&&k.length===+v[1];const[a,b]=v.split('-').map(Number);return k[0]!=='0'&&+k>=a&&+k<=b;}
+    function inRange(k){return groups[document.getElementById('rangeSel').value].has(k);}
 function pickWeightedCard() {
         const pool = [];
         allKeys.filter(inRange).forEach(k => {
@@ -674,7 +703,7 @@ function pickWeightedCard() {
         let chosen;
         do {
             chosen = pool[Math.floor(Math.random() * pool.length)];
-        } while (chosen === currentKey && allKeys.length > 1);
+        } while (chosen === currentKey && new Set(pool).size > 1);
         return chosen;
     }
 
@@ -913,6 +942,7 @@ function loadQuiz() {
                     <span class="num-badge">${k}</span>
                     <input class="edit-word" value="${w}" onchange="updateWord('${k}', this.value)">
                 </div>
+                <button class="icon-btn" style="position:static; width:34px; height:34px;" aria-label="Resim ekle" onclick="choosePic('${k}')">🖼️</button>
                 <button class="icon-btn" style="position:static; width:34px; height:34px;" onclick="speakText('${k}, ${w}')">🔊</button>
             `;
             container.appendChild(row);
@@ -990,6 +1020,45 @@ function importData(e) {
         t.classList.add('show');
         setTimeout(() => t.classList.remove('show'), 2200);
     }
+
+const EMO={};
+`🐶köpek it 🐱kedi 🐭fare sıçan 🐹hamster 🐰tavşan 🦊tilki 🐻ayı 🐼panda 🐯kaplan 🦁aslan 🐮inek sığır 🐷domuz 🐸kurbağa 🐵maymun 🐔tavuk 🐓horoz 🐤civciv 🐧penguen 🐦kuş serçe 🦅kartal şahin atmaca 🦆ördek 🦉baykuş puhu 🦇yarasa 🐺kurt 🐗yabandomuzu 🐴at tay 🦄tekboynuz 🐝arı 🐛tırtıl kurtçuk 🦋kelebek 🐌salyangoz sümüklüböcek 🐞uğurböceği 🐜karınca 🦟sinek sivrisinek 🦗çekirge 🕷örümcek 🦂akrep 🐢kaplumbağa tosbağa 🐍yılan 🦎kertenkele keler 🐙ahtapot 🦑kalamar mürekkepbalığı 🦐karides 🦀yengeç 🐠balık sazan levrek hamsi 🐬yunus 🐳balina 🦈köpekbalığı 🐊timsah 🐆leopar pars 🦓zebra 🦍goril 🐘fil 🦏gergedan 🐪deve 🦒zürafa 🐃manda camız 🐂öküz boğa dana 🐏koç 🐑koyun kuzu 🐐keçi teke oğlak 🦌geyik ceylan karaca 🦃hindi 🕊güvercin 🦢kuğu 🦜papağan 🦚tavuskuşu tavus 🐾pati iz 🐉ejderha ejder
+🌵kaktüs 🎄çam 🌲ağaç meşe ladin 🌴palmiye hurma 🌱fidan filiz tohum 🍀yonca 🍁yaprak 🍄mantar 🌷lale 🌹gül 🌻ayçiçeği 🌸çiçek 🌾başak buğday ekin saman arpa 🌍dünya yer 🌙ay hilal ⭐yıldız ☀güneş ☁bulut 🌧yağmur 🌨kar ⚡şimşek yıldırım 🔥ateş alev yangın 💧su damla 🌊deniz dalga sel okyanus 🌈gökkuşağı 🌪hortum kasırga 🌫sis duman ❄buz don ⛰dağ tepe 🌋yanardağ volkan 🏝ada 🏖kum sahil plaj 🏜çöl 🌳orman koru park 🪨taş kaya
+🍇üzüm 🍈kavun 🍉karpuz 🍊portakal mandalina 🍋limon 🍌muz 🍍ananas 🍎elma 🍐armut 🍑şeftali kayısı 🍒kiraz vişne 🍓çilek 🥝kivi 🍅domates 🥥hindistancevizi 🥑avokado 🍆patlıcan 🥔patates 🥕havuç 🌽mısır 🌶biber 🥒salatalık hıyar 🥬marul lahana 🥦brokoli 🧄sarımsak 🧅soğan 🥜fıstık fındık 🌰kestane ceviz 🍞ekmek somun 🥖baget 🥨simit 🥞krep gözleme 🧀peynir 🍖et kemik 🍗but 🥩biftek pirzola 🥓pastırma 🍔hamburger 🍟cips 🍕pizza pide 🌭sosis sucuk salam 🥪sandviç tost 🥚yumurta 🍲çorba yahni aş 🥗salata 🍿patlakmısır 🧂tuz 🥫konserve salça 🍚pirinç pilav 🍝makarna erişte 🍣suşi 🍦dondurma 🍩halka 🍪kurabiye bisküvi 🎂pasta 🍰kek börek 🍫çikolata 🍬şeker 🍭lolipop 🍯bal 🍼biberon mama 🥛süt yoğurt ayran 🍵çay 🍶sirke 🍷şarap 🍹kokteyl 🥤kola şerbet 🧃meyvesuyu 🥄kaşık 🍴çatal 🔪bıçak satır 🍽tabak sofra 🏺testi küp vazo
+🏠ev konak 🏡köşk villa 🏢bina apartman 🏥hastane 🏦banka 🏨otel 🏫okul 🏭fabrika 🏰saray kale şato 🗼kule 🕌cami mescit 🕋kabe ⛪kilise ⛲fıskiye havuz çeşme 🏕çadır kamp 🌉köprü 🎡dönmedolap 🚪kapı 🪟pencere cam 🛏yatak karyola 🛋koltuk kanepe divan sedir 🪑sandalye iskemle tabure 🚽tuvalet hela 🚿duş 🛁küvet banyo 🧼sabun 🧽sünger 🧹süpürge 🧺sepet 🪣kova 🔑anahtar 🗝kilit 🔨çekiç tokmak 🪓balta 🪚testere 🔧ingilizanahtarı 🪛tornavida 🔩somun vida civata 🧲mıknatıs 🪜merdiven 🧰takım 🔗zincir halka 🪝kanca çengel 🧵iplik ip makara 🧶yün yumak 🪡iğne ✂makas 📌raptiye 📎ataş 📏cetvel 🖊kalem 🖌fırça 🖍boya 📝not yazı 📚kitap 📖sayfa 📰gazete 📜ferman 📦kutu koli paket 📫posta mektup zarf 💼çanta 🎒okulçantası heybe torba 👜cüzdan 💰para kese 💵dolar 🪙akçe madeni 💎elmas mücevher taç 💍yüzük 👑kral 📿tespih kolye
+👕tişört gömlek 👖pantolon 👗elbise 🧥palto ceket mont kaban 🧦çorap 🧤eldiven 🧣atkı şal 👒şapka 🧢kasket kep 👓gözlük 👞ayakkabı pabuç 👢çizme 👡sandalet terlik 👙mayo ☂şemsiye 🎀kurdele fiyonk
+🚗araba oto 🚕taksi 🚌otobüs 🚑ambulans 🚒itfaiye 🚓polis 🚚kamyon tır 🚜traktör 🚲bisiklet 🛵motosiklet motor 🚂tren 🚇metro ✈uçak 🚁helikopter 🚀roket füze 🛸ufo ⛵yelkenli kayık sandal 🚢gemi vapur ⚓çapa demir 🛶kano ⛽benzin 🚦trafiklambası 🛞tekerlek teker
+⌚saat ⏰alarm 📱telefon cep 💻bilgisayar 🖨yazıcı 🖱maus 📷kamera fotoğraf 🎥film 📺televizyon 📻radyo 🔦fener 💡ampul lamba 🕯mum 🔋pil akü 🔌fiş priz 🔭teleskop dürbün 🔬mikroskop 🌡termometre 💊hap ilaç 💉şırınga aşı 🩹bant yara ⚖terazi 🧭pusula 🗺harita 🔔zil çan 📢megafon
+⚽top 🏀basket 🎾raket 🏓pinpon 🥊boks 🎣olta 🎯hedef 🎲zar 🧩yapboz ♟satranç 🎈balon 🪁uçurtma 🎁hediye 🏆kupa 🥇madalya 🎭maske tiyatro 🎨palet resim 🎸gitar saz 🎻keman 🥁davul 🎺borazan boru 🎷saksafon 🎹piyano org 🎤mikrofon 🎵nota müzik şarkı 🏹ok yay 🗡kılıç hançer 🛡kalkan 💣bomba 🚩bayrak sancak
+👶bebek 👦oğlan 👧kız 👨adam baba 👩kadın anne ana 👴dede 👵nine 👮bekçi 💂asker nöbetçi 🤴prens 👸prenses 🧙büyücü cadı 👻hayalet 👹dev 🤡palyaço 🤖robot 👽uzaylı 💀kafatası iskelet 👁göz 👂kulak 👃burun 👄ağız dudak 👅dil 🦷diş 🦴kemik ✋el 👊yumruk 🦵bacak diz 🦶ayak ❤kalp yürek 🧠beyin`
+.split(/(?=\p{Extended_Pictographic})/u).forEach(g=>{const [e,...w]=g.trim().split(/\s+/);w.forEach(x=>EMO[x]=e);});
+const emojiFor=k=>(state.words[k]||'').split('/').map(x=>EMO[x.trim().toLocaleLowerCase('tr-TR')]).find(Boolean);
+
+const picDB=new Promise((res,rej)=>{const r=indexedDB.open('major_pics',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+const picOp=(mode,fn)=>picDB.then(db=>new Promise((res,rej)=>{const t=db.transaction('p',mode),q=fn(t.objectStore('p'));t.oncomplete=()=>res(q.result);t.onerror=t.onabort=()=>rej(t.error);}));
+let picKey=null;const picFile=document.createElement('input');picFile.type='file';picFile.accept='image/*';picFile.hidden=true;document.body.appendChild(picFile);
+function choosePic(k){picKey=k;picFile.value='';picFile.click();}
+picFile.onchange=()=>{const f=picFile.files[0];if(!f)return;
+  if(f.size>4e6){showToast('Dosya 4 MB’tan küçük olmalı');return;}
+  picOp('readwrite',s=>s.put(f,picKey)).then(()=>{showToast(picKey+' için resim kaydedildi');refreshPics();}).catch(()=>showToast('Resim kaydedilemedi'));};
+function removePic(k){picOp('readwrite',s=>s.delete(k)).then(refreshPics).catch(()=>showToast('Silinemedi'));}
+const shown={};
+function showPic(id,k){
+  const box=document.getElementById(id);shown[id]=k;box.innerHTML='';if(k===null)return;
+  picOp('readonly',s=>s.get(k)).catch(()=>null).then(blob=>{
+    if(shown[id]!==k)return;box.innerHTML='';
+    if(blob){const i=document.createElement('img');i.src=URL.createObjectURL(blob);i.onload=()=>URL.revokeObjectURL(i.src);const c=document.createElement('div');c.className='pic';c.appendChild(i);box.appendChild(c);}
+    else if(emojiFor(k)){const d=document.createElement('div');d.textContent=emojiFor(k);d.className='emo';const c=document.createElement('div');c.className='pic';c.appendChild(d);box.appendChild(c);}
+    const bar=document.createElement('div');
+    const btn=(t,f)=>{const b=document.createElement('button');b.className='pill';b.style.cssText='display:inline-flex;margin:6px 3px';b.textContent=t;b.onclick=ev=>{ev.stopPropagation();f(k);};bar.appendChild(b);};
+    btn('🖼️ Resim / GIF ekle',choosePic);if(blob)btn('Sil',removePic);box.appendChild(bar);
+  });
+}
+function refreshPics(){Object.entries({...shown}).forEach(([id,k])=>showPic(id,k));}
+const _lf=loadFlashcard;loadFlashcard=function(){_lf();showPic('fcPic',null);};
+const _fc=flipCard;flipCard=function(){_fc();showPic('fcPic',currentKey);};
+const _lt=loadType;loadType=function(){_lt();showPic('typePic',null);};
+const _ct=checkTyped;checkTyped=function(){_ct();if(document.getElementById('typeMsg').textContent)showPic('typePic',currentKey);};
 
     updateHeaderUI();
     loadFlashcard();
