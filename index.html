@@ -520,6 +520,11 @@
 <!-- 3. LİSTE & İLERLEME EKRANI -->
 <div id="view-list" class="view">
     <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <input type="text" inputmode="numeric" class="input-full" id="newNum" placeholder="Sayı" style="width:30%">
+        <input type="text" class="input-full" id="newWord" placeholder="Yeni kelime">
+        <button class="btn btn-primary" style="flex:0 0 auto" onclick="addWord()">Ekle</button>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:10px;">
         <input type="text" class="input-full" id="searchInput" placeholder="Sayı veya kelime ara..." oninput="renderList()">
         <select id="filterMastery" class="pill" onchange="renderList()">
             <option value="all">Tümü</option>
@@ -601,6 +606,25 @@ N.forEach((w,i)=>add(String(i+1),w));
         speechRate: 0.95
     };
 
+    function syncKeys(){Object.keys(state.words).forEach(k=>{if(!allKeys.includes(k))allKeys.push(k);});}
+    syncKeys();
+
+    function addWord(){
+        const n=document.getElementById('newNum'),w=document.getElementById('newWord');
+        const k=n.value.trim(),word=w.value.replace(/["<>&]/g,'').trim();
+        if(!/^\d{1,6}$/.test(k)||!word){showToast('Sayı (en çok 6 rakam) ve kelime yazın');return;}
+        const old=state.words[k];
+        if(old&&old.split('/').includes(word)){showToast('Bu kelime zaten var');return;}
+        state.words[k]=old?old+'/'+word:word;
+        syncKeys();saveState();
+        n.value='';w.value='';
+        document.getElementById('searchInput').value=k;
+        document.getElementById('filterMastery').value='all';
+        document.getElementById('rangeSel').value='all';
+        renderList();
+        showToast(old?k+': ikinci kelime olarak eklendi':k+' eklendi');
+    }
+
     // Günlük seri ve sayaç kontrolü
     const todayStr = new Date().toDateString();
     if (state.lastDate !== todayStr) {
@@ -633,6 +657,7 @@ function saveState() {
         document.getElementById('goalInput').value = state.goal;
         document.getElementById('speechRateInput').value = state.speechRate;
 
+        document.querySelector('#rangeSel option[value=all]').textContent=`Tüm liste (${allKeys.length})`;
         const masteredCount = allKeys.filter(k => (state.mastery[k] || 0) >= 3).length;
         document.getElementById('progressSummary').textContent = `Toplam ${allKeys.length} karttan ${masteredCount} tanesi tam öğrenildi (%${Math.round((masteredCount/allKeys.length)*100)}).`;
     }
@@ -936,6 +961,7 @@ function importData(e) {
                 const parsed = JSON.parse(ev.target.result);
                 if (parsed.words) {
                     state = { ...state, ...parsed };
+                    syncKeys();
                     saveState();
                     loadFlashcard();
                     showToast('Yedek başarıyla geri yüklendi');
