@@ -136,7 +136,25 @@ const findLesson=(cid,lid)=>(S.lessons[cid]||[]).find(l=>l.id===lid);
 const findItem=(cid,lid,iid)=>findLesson(cid,lid)?.items.find(x=>x.id===iid);
 const allItems=()=>Object.values(S.lessons).flat().flatMap(l=>l.items);
 const bkey=a=>'w'+a.a+'-'+a.b;
-/*PARCA2B*/
+function go(v,a){stack.push([view,arg]);view=v;arg=a??null;render();scrollTo(0,0)}
+function back(){const p=stack.pop();if(p){view=p[0];arg=p[1]}else{view='home';arg=null}render()}
+function tab(v){stack=[];view=v;arg=null;render();scrollTo(0,0)}
+function toggleB(a){openB.has(a)?openB.delete(a):openB.add(a);render()}
+function toggleL(id){openL.has(id)?openL.delete(id):openL.add(id);render()}
+function toggleDone(i){if(S.done[i])delete S.done[i];else S.done[i]=true;save();render()}
+function markW(id){if(!S.watched[id]){S.watched[id]=true;save()}}
+
+function titleOf(){
+  if(view==='list')return `Kelimeler ${arg.a+1}-${arg.b}`;
+  if(view==='word')return `${arg+1}. ${S.words[arg]?.tr||''}`;
+  if(view==='bundle')return `Dosyalar ${arg.a+1}-${arg.b}`;
+  if(view==='class')return clsOf(arg)?.name||'Sınıf';
+  if(view==='lessons')return 'Ders Videoları';
+  if(view==='item')return findItem(arg.cid,arg.lid,arg.iid)?.name||'Video';
+  if(view==='files')return arg.title;
+  if(view==='edit')return 'Düzenle';
+  return TITLES[view]||'';
+}
 </script>
 </body>
 </html>
