@@ -178,7 +178,7 @@ function titleOf(){
   ${LOCKED.map(name=>`<div class="card lock"><div class="row"><div class="ico">🔒</div><div style="flex:1"><b>${esc(name)}</b><div class="mu">Bilgi almak için öğretmeninizle iletişime geçin.</div></div></div></div>`).join('')}`;
 }
 function classCards(){
-  return S.classes.map(c=>`<div class="card" style="cursor:pointer" onclick="go('class','${c.id}')"><div class="row"><div class="ico">🎓</div><div style="flex:1;min-width:0"><b>${esc(c.name)}</b><div class="mu">${esc(c.desc||'')}</div><div class="mu" style="margin-top:6px"><span class="tag">A Z Kelimeler</span><span class="tag">▶ Dersler (${(S.lessons[c.id]||[]).length})</span></div></div><div style="font-size:22px;color:var(--mu)">›</div></div></div>`).join('');
+  return S.classes.map(c=>`<div class="card" style="cursor:pointer" onclick="openClass('${c.id}')"><div class="row"><div class="ico">🎓</div><div style="flex:1;min-width:0"><b>${esc(c.name)}</b><div class="mu">${esc(c.desc||'')}</div><div class="mu" style="margin-top:6px"><span class="tag">A Z Kelimeler</span><span class="tag">▶ Dersler (${(S.lessons[c.id]||[]).length})</span></div></div><div style="font-size:22px;color:var(--mu)">›</div></div></div>`).join('');
 }
 function vWords(){
   const n=S.words.length;
@@ -388,7 +388,7 @@ function vTests(){
 }
 function openSheet(){SHEET='pick';renderSheet()}
 function closeSheet(){SHEET=null;renderSheet()}
-function pickClass(id){TC.cls=id;SHEET='new';renderSheet()}
+function pickClass(id){useClass(id);TC.cls=id;SHEET='new';renderSheet()}
 function setR(a,b){TC.a=a;TC.b=b;renderSheet()}
 function setDir(d){TC.dir=d;renderSheet()}
 function setOrd(o){TC.order=o;renderSheet()}
