@@ -130,7 +130,7 @@ function render(){
   $('#back').onclick=back;
   $('#title').textContent=titleOf();
   navHTML();
-  $('#app').innerHTML=VIEWS[view]();
+  $('#app').innerHTML=VIEWS[view](arg);
   if(view==='word')loadPlayer(arg);
   if(view==='item')loadItem();
   if(view==='bundle')loadFilesList(bkey(arg));
