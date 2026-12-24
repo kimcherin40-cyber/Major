@@ -150,6 +150,7 @@ function toggleB(a){openB.has(a)?openB.delete(a):openB.add(a);render()}
 function toggleL(id){openL.has(id)?openL.delete(id):openL.add(id);render()}
 function toggleDone(i){if(S.done[i])delete S.done[i];else S.done[i]=true;save();render()}
 function markW(id){if(!S.watched[id]){S.watched[id]=true;save()}}
+  function renameClass(id){const c=clsOf(id);if(!c)return;const n=prompt('Yeni sınıf adı:',c.name);if(n&&n.trim()){c.name=n.trim();save();render()}}
 
 function titleOf(){
   if(view==='list')return `Kelimeler ${arg.a+1}-${arg.b}`;
