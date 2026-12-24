@@ -35,7 +35,7 @@ h3{margin:22px 4px 10px;font-size:17px;color:#34404d}
 .form{padding:12px 0;border-bottom:1px solid #f0f3f6;text-align:center}
 .form:last-child{border-bottom:none}
 .form .ar{font-size:30px;text-align:center}
-button,.btn{background:var(--p);color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:15px;cursor:pointer}
+button,.btn{background:var(--p);color:#fff;border:none;border-radius:12px;padding:11px 16px;font-size:15px;cursor:pointer;display:inline-block}
 button.ghost{background:#fff;color:var(--p);border:1px solid var(--p)}
 button.danger{background:#fff;color:#c94f4f;border:1px solid #c94f4f}
 textarea{width:100%;border:1px solid var(--bd);border-radius:12px;padding:10px;font:inherit}
@@ -48,6 +48,9 @@ nav .i{font-size:20px;display:block;margin-bottom:2px}
 .opt.ok{background:#e3f4ef;border-color:var(--ok)}
 .opt.bad{background:#fbe6e6;border-color:#c94f4f}
 video,audio{width:100%;margin-top:10px;border-radius:12px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.fitem{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f3f6;font-size:14px}
+.fitem:last-child{border-bottom:none}
 </style>
 </head>
 <body>
@@ -56,23 +59,27 @@ video,audio{width:100%;margin-top:10px;border-radius:12px}
 <nav id="nav"></nav>
 <script>
 const LS='hafiza-v1';
-let S=JSON.parse(localStorage.getItem(LS)||'null')||{words:[],done:{},tests:[],media:{}};
+let S=JSON.parse(localStorage.getItem(LS)||'null')||{words:[],done:{},tests:[],media:{},files:{}};
+S.files=S.files||{};
 function save(){localStorage.setItem(LS,JSON.stringify(S))}
 
-// Medya dosyaları IndexedDB'de tutulur
+// Medya dosyaları IndexedDB'de tutulur (kelime bazlı ses/video ve aralık bazlı dosyalar)
 let DB;
 const dbp=new Promise((res,rej)=>{
-  const r=indexedDB.open('hafiza',1);
-  r.onupgradeneeded=()=>r.result.createObjectStore('media');
+  const r=indexedDB.open('hafiza',2);
+  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('media'))d.createObjectStore('media');if(!d.objectStoreNames.contains('files'))d.createObjectStore('files')};
   r.onsuccess=()=>{DB=r.result;res()};
   r.onerror=rej;
 });
-function mget(k){return dbp.then(()=>new Promise(res=>{const q=DB.transaction('media').objectStore('media').get(k);q.onsuccess=()=>res(q.result)}))}
-function mset(k,v){return dbp.then(()=>new Promise(res=>{const t=DB.transaction('media','readwrite');t.objectStore('media').put(v,k);t.oncomplete=()=>res()}))}
+function dbGet(store,k){return dbp.then(()=>new Promise(res=>{const q=DB.transaction(store).objectStore(store).get(k);q.onsuccess=()=>res(q.result)}))}
+function dbSet(store,k,v){return dbp.then(()=>new Promise(res=>{const t=DB.transaction(store,'readwrite');t.objectStore(store).put(v,k);t.oncomplete=()=>res()}))}
+function dbDel(store,k){return dbp.then(()=>new Promise(res=>{const t=DB.transaction(store,'readwrite');t.objectStore(store).delete(k);t.oncomplete=()=>res()}))}
+const mget=k=>dbGet('media',k),mset=(k,v)=>dbSet('media',k,v),mdel=k=>dbDel('media',k);
+const fget=k=>dbGet('files',k),fset=(k,v)=>dbSet('files',k,v),fdel=k=>dbDel('files',k);
 
 const TOTAL=1000,GS=100,SS=10;
 const TABS=[['home','Ana Sayfa','⌂'],['words','Kelimeler','A'],['classes','Sınıflarım','🎓'],['tests','Testler','?'],['profile','Profil','👤']];
-const TITLES={home:'Ana Sayfa',words:'Kelimeler',classes:'Sınıflarım',tests:'Testler',profile:'Profil',quiz:'Test'};
+const TITLES={home:'Ana Sayfa',words:'Kelimeler',classes:'Sınıflarım',tests:'Testler',profile:'Profil',quiz:'Test',edit:'Düzenle',bundle:'Dosyalar'};
 let view='home',arg=null,stack=[],Q=null;
 const openBlocks=new Set([0]);
 
@@ -80,7 +87,6 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const countDone=(a,b)=>{let n=0;for(let i=a;i<b;i++)if(S.done[i])n++;return n};
 const pct=(n,d)=>d?Math.round(n*100/d):0;
-// Kelimenin ilk (mazi) biçimi; eski kayıtlarda ar alanı kullanılır
 const arOf=w=>(w.forms&&w.forms.length)?w.forms[0]:w.ar;
 
 function go(v,a){stack.push([view,arg]);view=v;arg=a??null;render();window.scrollTo(0,0)}
@@ -90,7 +96,7 @@ function toggleBlock(a){openBlocks.has(a)?openBlocks.delete(a):openBlocks.add(a)
 function toggleDone(i){if(S.done[i])delete S.done[i];else S.done[i]=true;save();render()}
 
 function renderNav(){
-  const grp={words:['words','list','word'],tests:['tests','quiz']};
+  const grp={words:['words','list','word','edit','bundle'],tests:['tests','quiz']};
   $('#nav').innerHTML=TABS.map(([k,l,ic])=>{
     const on=(grp[k]||[k]).includes(view);
     return `<a class="${on?'on':''}" onclick="tab('${k}')"><span class="i">${ic}</span>${l}</a>`;
@@ -104,10 +110,12 @@ function render(){
   let t=TITLES[view]||'';
   if(view==='list')t=`Kelimeler ${arg.a+1}-${arg.b}`;
   if(view==='word')t=`${arg+1}. ${S.words[arg].tr}`;
+  if(view==='bundle')t=`Dosyalar ${arg.a+1}-${arg.b}`;
   $('#title').textContent=t;
-  const F={home:vHome,words:vWords,list:vList,word:vWord,classes:vClasses,tests:vTests,quiz:vQuiz,profile:vProfile};
+  const F={home:vHome,words:vWords,list:vList,word:vWord,edit:vEdit,bundle:vBundle,classes:vClasses,tests:vTests,quiz:vQuiz,profile:vProfile};
   $('#app').innerHTML=F[view]();
   if(view==='word')loadPlayer(arg);
+  if(view==='bundle')loadBundle(arg);
 }
 
 function vHome(){
@@ -147,23 +155,30 @@ function vWords(){
   return h;
 }
 
+// 10'lu kutunun içinde: kelimeler + toplu medya ekleme düğmesi
 function vList(){
   const {a,b}=arg,n=S.words.length;
-  let h='';
+  let h=`<div class="card">
+      <div class="btnrow">
+        <button style="flex:1" onclick="go('bundle',{a:${a},b:${b}})">Dosyalar ve medya</button>
+      </div>
+      <div class="mu" style="margin-top:8px">Video, ses, metin veya PDF ekleyebilirsiniz.</div>
+    </div>`;
+  let rows='';
   for(let i=a;i<b;i++){
     if(i<n){
       const w=S.words[i],full=!!S.done[i];
-      h+=`<div class="item" onclick="go('word',${i})">
+      rows+=`<div class="item" onclick="go('word',${i})">
         <div class="circle ${full?'done':''}" onclick="event.stopPropagation();toggleDone(${i})">${full?'✓':''}</div>
         <div style="flex:1"><div>${i+1}. ${esc(w.tr)}</div>${S.media&&S.media[i]?'<div class="mu">▶ medya var</div>':''}</div>
         <div class="ar">${esc(arOf(w))}</div></div>`;
     }else{
-      h+=`<div class="item" style="opacity:.5">
+      rows+=`<div class="item" style="opacity:.5">
         <div class="circle"></div>
         <div style="flex:1"><div>${i+1}. Kelime eklenmedi</div></div></div>`;
     }
   }
-  return `<div class="card" style="padding:0">${h}</div>`;
+  return h+`<div class="card" style="padding:0">${rows}</div>`;
 }
 
 function vWord(){
@@ -171,12 +186,28 @@ function vWord(){
   const forms=(w.forms&&w.forms.length)?w.forms:[w.ar];
   const labels=forms.length===3?['Mazi','Muzari','Masdar']:forms.map((_,k)=>k===0?'Kelime':'');
   const formsHtml=forms.map((f,k)=>`<div class="form"><div class="ar">${esc(f)}</div><div class="mu">${labels[k]}</div></div>`).join('');
+  const hasMedia=S.media&&S.media[i];
   return `<div class="card" style="padding:0 16px">${formsHtml}</div>
     <div class="card" style="text-align:center;font-size:18px">${esc(w.tr)}</div>
-    <div class="card"><div class="mu">Kelime videosu veya sesi</div>
+    <div class="card">
+      <div class="mu">Kelime videosu veya sesi</div>
       <div id="player" class="mu" style="margin-top:8px">Yükleniyor…</div>
-      <div style="margin-top:12px"><input type="file" accept="video/*,audio/*" onchange="addMedia(${i},this.files[0])"></div></div>
-    <button class="ghost" style="width:100%" onclick="toggleDone(${i})">${S.done[i]?'✓ Tamamlandı (geri al)':'Tamamlandı olarak işaretle'}</button>`;
+      <div class="btnrow">
+        <label class="btn">${hasMedia?'Dosyayı değiştir':'Video / ses ekle'}<input type="file" accept="video/*,audio/*" hidden onchange="addMedia(${i},this.files[0])"></label>
+        ${hasMedia?`<button class="danger" onclick="deleteMedia(${i})">Medyayı sil</button>`:''}
+      </div>
+    </div>
+    <div class="card">
+      <div class="mu">Sadece ses (MP3, M4A vb.)</div>
+      <div class="btnrow">
+        <label class="btn">Ses ekle<input type="file" accept="audio/*" hidden onchange="addMedia(${i},this.files[0],'audio')"></label>
+      </div>
+    </div>
+    <button class="ghost" style="width:100%" onclick="toggleDone(${i})">${S.done[i]?'✓ Tamamlandı (geri al)':'Tamamlandı olarak işaretle'}</button>
+    <div class="btnrow">
+      <button class="ghost" style="flex:1" onclick="editWord(${i})">Düzenle</button>
+      <button class="danger" style="flex:1" onclick="deleteWord(${i})">Kelimeyi sil</button>
+    </div>`;
 }
 
 async function loadPlayer(i){
@@ -190,11 +221,138 @@ async function loadPlayer(i){
     :`<audio controls src="${url}" style="width:100%"></audio>`;
 }
 
-async function addMedia(i,f){
+async function addMedia(i,f,forced){
   if(!f)return;
-  const type=f.type.startsWith('video')?'video':'audio';
+  const type=forced||(f.type.startsWith('video')?'video':'audio');
   await mset(i,{blob:f,type});
   S.media=S.media||{};S.media[i]=type;save();render();
+}
+
+async function deleteMedia(i){
+  if(!confirm('Bu medya dosyası silinsin mi?'))return;
+  await mdel(i);
+  delete S.media[i];save();render();
+}
+
+// Dosyalar bölümü: aralık başına video, ses, metin, PDF ve resim
+// Seçilen dosyalar sırayla kelimelere atanır (1. dosya a. kelime, 2. dosya a+1. kelime ...)
+function bundleKey(a,b){return `${a}-${b}`}
+function vBundle(){
+  const {a,b}=arg;
+  return `<div class="card">
+      <b>${a+1}-${b} kelimeleri için dosya ekle</b>
+      <div class="mu" style="margin:6px 0 10px">Video, ses, PDF, metin veya resim seçebilirsiniz. Birden fazla dosya seçerseniz, kelimelere sırayla atanır (1. dosya ${a+1}. kelimeye, 2. dosya ${a+2}. kelimeye ...). Video ve ses kelimeye bağlanır, diğer dosyalar aralık başına listelenir.</div>
+      <div class="btnrow">
+        <label class="btn">Video / ses ekle<input type="file" accept="video/*,audio/*" multiple hidden onchange="bulkMedia(${a},${b},this.files)"></label>
+        <label class="btn" style="background:#fff;color:var(--p);border:1px solid var(--p)">PDF / metin / resim ekle<input type="file" accept=".pdf,.txt,.doc,.docx,image/*" multiple hidden onchange="addBundleFiles(${a},${b},this.files)"></label>
+      </div>
+    </div>
+    <div class="card">
+      <b>Eklenen dosyalar</b>
+      <div id="blist" class="mu" style="margin-top:8px">Yükleniyor…</div>
+    </div>`;
+}
+
+async function bulkMedia(a,b,files){
+  const list=[...files];
+  for(let k=0;k<list.length;k++){
+    const idx=a+k;
+    if(idx>=b||idx>=S.words.length)break;
+    const f=list[k];
+    const type=f.type.startsWith('video')?'video':'audio';
+    await mset(idx,{blob:f,type});
+    S.media=S.media||{};S.media[idx]=type;
+  }
+  save();
+  alert(Math.min(list.length,b-a,S.words.length-a)+' dosya kelimelere atandı.');
+  render();
+}
+
+async function addBundleFiles(a,b,files){
+  const key=bundleKey(a,b);
+  S.files[key]=S.files[key]||[];
+  let n=(await fget(key).then(v=>v||[]).catch(()=>[]));
+  for(const f of files){
+    const id=Date.now()+'-'+Math.random().toString(36).slice(2,7);
+    await fset(id,{blob:f,name:f.name,type:f.type});
+    n.push(id);
+  }
+  await fset(key,n);
+  render();
+}
+
+async function loadBundle(arg){
+  const el=$('#blist');if(!el)return;
+  const key=bundleKey(arg.a,arg.b);
+  const ids=(await fget(key).catch(()=>[]))||[];
+  if(!el.isConnected)return;
+  if(!ids.length){el.textContent='Henüz dosya eklenmedi.';return}
+  let h='';
+  for(const id of ids){
+    const r=await fget(id).catch(()=>null);
+    if(!r)continue;
+    const url=URL.createObjectURL(r.blob);
+    h+=`<div class="fitem"><div style="flex:1">${esc(r.name)}</div>
+      <a href="${url}" download="${esc(r.name)}" style="color:var(--p);font-weight:600">Aç</a>
+      <button class="danger" style="padding:6px 10px" onclick="removeBundleFile('${key}','${id}')">Sil</button></div>`;
+  }
+  el.innerHTML=h;
+}
+
+async function removeBundleFile(key,id){
+  if(!confirm('Bu dosya silinsin mi?'))return;
+  await fdel(id);
+  let ids=(await fget(key).catch(()=>[]))||[];
+  ids=ids.filter(x=>x!==id);
+  await fset(key,ids);
+  render();
+}
+
+// Kelime düzenleme
+function editWord(i){go('edit',i)}
+function vEdit(){
+  const i=arg,w=S.words[i];
+  const forms=(w.forms&&w.forms.length)?w.forms:[w.ar];
+  const line=`${forms.join(' - ')} ; ${w.tr}`;
+  return `<div class="card">
+      <div class="mu" style="margin-bottom:8px">Biçim: <b>mazi - muzari - masdar ; Türkçe</b> (tek biçimli isimlerde yalnızca <b>Arapça ; Türkçe</b>)</div>
+      <textarea id="edt" rows="4">${esc(line)}</textarea>
+      <div class="btnrow">
+        <button style="flex:1" onclick="saveEdit(${i})">Kaydet</button>
+        <button class="ghost" style="flex:1" onclick="goBack()">Vazgeç</button>
+      </div>
+    </div>`;
+}
+function saveEdit(i){
+  const v=$('#edt').value.trim();
+  const p=v.split(';');
+  const tr=p.slice(1).join(';').trim();
+  const forms=(p[0]||'').split(' - ').map(s=>s.trim()).filter(Boolean);
+  if(p.length<2||!forms.length||!tr){alert('Biçim hatalı. Örnek: قَالَ - يَقُولُ - قَوْلٌ ; Demek');return}
+  S.words[i]={forms,tr};
+  save();
+  view='word';arg=i;stack=[];
+  render();
+}
+
+// Kelime silme: sonraki kelimelerin medya, tamamlanma ve numaraları kaydırılır
+async function deleteWord(i){
+  if(!confirm(`${i+1}. kelime silinsin mi? Sonraki kelimelerin numaraları kayar.`))return;
+  const n=S.words.length;
+  for(let k=i;k<n-1;k++){
+    const r=await mget(k+1).catch(()=>null);
+    if(r)await mset(k,r);else await mdel(k);
+  }
+  await mdel(n-1);
+  S.words.splice(i,1);
+  const nd={};
+  for(const key in S.done){const x=+key;if(x<i)nd[x]=true;else if(x>i)nd[x-1]=true}
+  S.done=nd;
+  const nm={};
+  for(const key in S.media){const x=+key;if(x<i)nm[x]=S.media[key];else if(x>i)nm[x-1]=S.media[key]}
+  S.media=nm;
+  save();
+  tab('words');
 }
 
 function vClasses(){
@@ -241,62 +399,4 @@ function vQuiz(){
 function pick(k){
   if(Q.picked!==undefined)return;
   Q.picked=k;
-  if(Q.qs[Q.i].opts[k]===Q.qs[Q.i].ans)Q.score++;
-  render();
-}
-function nextQ(){
-  Q.i++;Q.picked=undefined;
-  if(Q.i>=Q.qs.length){S.tests.push(Math.round(Q.score*100/Q.qs.length));save()}
-  render();
-}
-
-function vProfile(){
-  return `<div class="card"><b>Kelime listesi ekle</b>
-      <div class="mu" style="margin:6px 0 10px">
-        Üç biçimli fiil: <b>mazi - muzari - masdar ; Türkçe</b><br>
-        Tek biçimli isim: <b>Arapça ; Türkçe</b><br>
-        Örnek: قَالَ - يَقُولُ - قَوْلٌ ; Demek
-      </div>
-      <textarea id="imp" rows="6" placeholder="قَالَ - يَقُولُ - قَوْلٌ ; Demek"></textarea>
-      <button style="width:100%;margin-top:10px" onclick="importWords()">Kelimeleri ekle</button>
-      <div class="mu" style="margin-top:8px">Şu an ${S.words.length} kelime var.</div></div>
-    <div class="card"><b>Kelimeleri temizle</b>
-      <div class="mu" style="margin:6px 0 10px">Tüm kelimeleri, ilerlemeyi ve test sonuçlarını siler. Medya dosyaları kalır.</div>
-      <button class="danger" style="width:100%" onclick="clearWords()">Tüm kelimeleri sil</button></div>
-    <div class="card"><b>İlerlemeyi sıfırla</b>
-      <div class="mu" style="margin:6px 0 10px">Tamamlanan işaretleri ve test sonuçlarını siler.</div>
-      <button class="ghost" style="width:100%" onclick="resetProgress()">Sıfırla</button></div>`;
-}
-
-function importWords(){
-  const lines=$('#imp').value.split('\n').map(s=>s.trim()).filter(Boolean);
-  let added=0;
-  for(const l of lines){
-    const p=l.split(';');
-    if(p.length<2)continue;
-    const tr=p.slice(1).join(';').trim();
-    const forms=p[0].split(' - ').map(s=>s.trim()).filter(Boolean);
-    if(!forms.length||!tr)continue;
-    S.words.push({forms,tr});
-    added++;
-  }
-  save();
-  alert(added+' kelime eklendi.');
-  render();
-}
-
-function clearWords(){
-  if(!confirm('Tüm kelimeler silinsin mi? Bu işlem geri alınamaz.'))return;
-  S.words=[];S.done={};S.tests=[];S.media={};
-  save();render();
-}
-
-function resetProgress(){
-  if(confirm('İlerleme ve test sonuçları silinsin mi?')){S.done={};S.tests=[];save();render()}
-}
-
-render();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-</script>
-</body>
-</html>
+  if(Q.qs[Q.
