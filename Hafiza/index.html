@@ -98,7 +98,13 @@ video,audio{width:100%;margin-top:8px;border-radius:12px}
   classes:[{id:'hafiza',name:"Hafıza Teknikleri İle Kur'an Arapçası",desc:'Kelimeler, dersler ve kırık meal'}]});
 let S=Object.assign(DEF(),JSON.parse(localStorage.getItem('hafiza-v2')||localStorage.getItem('hafiza-v1')||'{}'));
 S.tests=S.tests||[];S.lessons=S.lessons||{};S.files=S.files||{};S.watched=S.watched||{};S.media=S.media||{};S.done=S.done||{};
-function save(){localStorage.setItem('hafiza-v2',JSON.stringify(S))}
+function save(){S.buckets[S.cur]={words:S.words,done:S.done,media:S.media,tests:S.tests};localStorage.setItem('hafiza-v2',JSON.stringify(S))}
+if(!S.buckets)S.buckets={hafiza:{words:S.words||[],done:S.done||{},media:S.media||{},tests:S.tests||[]}};
+S.cur=S.cur||'hafiza';
+function PX(){return S.cur==='hafiza'?'':S.cur+':'}
+function useClass(id){save();S.cur=id;S.buckets[id]=S.buckets[id]||{words:[],done:{},media:{},tests:[]};const b=S.buckets[id];S.words=b.words;S.done=b.done;S.media=b.media;S.tests=b.tests;save()}
+function openClass(id){useClass(id);go('class',id)}
+{const b=S.buckets[S.cur]=S.buckets[S.cur]||{words:[],done:{},media:{},tests:[]};S.words=b.words;S.done=b.done;S.media=b.media;S.tests=b.tests}
 
 const LOCKED=["Hafıza Teknikleri İle Metin Ezberleme Eğitimi","Etekellemul Arabiyye Egitimi","Hafıza Teknikleri İle Kur'anî Nahiv Eğitimi","Hafıza Teknikleri İle Kur'an Kelimelerini Ezberleme","Offline Hafıza Teknikleriyle Kur’anî Nahiv Eğitimi","Hafıza Teknikleri İle Dinî İlimler","Offline Hafıza Teknikleri İle Kur'an Edatları Eğitimi"];
   LOCKED.forEach((n,k)=>{if(!S.classes.some(c=>c.name===n))S.classes.push({id:'ders'+k,name:n,desc:''})});LOCKED.length=0;save();
@@ -112,7 +118,7 @@ const dbp=new Promise((res,rej)=>{
 const dbGet=(st,k)=>dbp.then(()=>new Promise(res=>{const q=DB.transaction(st).objectStore(st).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}));
 const dbSet=(st,k,v)=>dbp.then(()=>new Promise(res=>{const t=DB.transaction(st,'readwrite');t.objectStore(st).put(v,k);t.oncomplete=()=>res()}));
 const dbDel=(st,k)=>dbp.then(()=>new Promise(res=>{const t=DB.transaction(st,'readwrite');t.objectStore(st).delete(k);t.oncomplete=()=>res()}));
-const mget=k=>dbGet('media',k),mset=(k,v)=>dbSet('media',k,v),mdel=k=>dbDel('media',k);
+const mget=k=>dbGet('media',PX()+k),mset=(k,v)=>dbSet('media',PX()+k,v),mdel=k=>dbDel('media',PX()+k);
 const fget=k=>dbGet('files',k),fset=(k,v)=>dbSet('files',k,v),fdel=k=>dbDel('files',k);
 
 const TOTAL=1000,GS=100,SS=10;
@@ -136,7 +142,7 @@ const clsOf=id=>S.classes.find(c=>c.id===id);
 const findLesson=(cid,lid)=>(S.lessons[cid]||[]).find(l=>l.id===lid);
 const findItem=(cid,lid,iid)=>findLesson(cid,lid)?.items.find(x=>x.id===iid);
 const allItems=()=>Object.values(S.lessons).flat().flatMap(l=>l.items);
-const bkey=a=>'w'+a.a+'-'+a.b;
+const bkey=a=>PX()+'w'+a.a+'-'+a.b;
   function go(v,a){stack.push([view,arg]);view=v;arg=a??null;render();scrollTo(0,0)}
 function back(){const p=stack.pop();if(p){view=p[0];arg=p[1]}else{view='home';arg=null}render()}
 function tab(v){stack=[];view=v;arg=null;render();scrollTo(0,0)}
