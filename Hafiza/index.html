@@ -444,8 +444,86 @@ function vQuiz(){
   if(!Q)return '<div class="card mu">Test bulunamadı.</div>';
   const pc=pct(Q.score,Q.total);
   if(Q.i>=Q.qs.length){
-    if(!Q.saved){Q.saved=true;
-      S.tests.push({pct:pc,label:`${Q.cls?Q.cls+' · ':''}Kelimeler ${Q.label}`,date:new Date().toLocaleDateString('tr-TR'),dir:Q.dir,ok:Q.score,bad:Q.total-Q.s
+    if(!Q.saved){Q.saved=true
+      S.tests.push({pct:pc,label:`${Q.cls?Q.cls+' · ':''}Kelimeler ${Q.label}`,date:new Date().toLocaleDateString('tr-TR'),dir:Q.dir,ok:Q.score,bad:Q.total-Q.score,total:Q.total,wrong:Q.wrong});save();
+    }
+    return `<div class="card" style="text-align:center"><div class="num">%${pc}</div><div class="mu">Doğru: ${Q.score} · Yanlış: ${Q.total-Q.score} · Toplam: ${Q.total}</div></div>
+      <div class="card"><b>Yanlış yapılan kelimeler</b><div style="margin-top:8px">${Q.wrong.map(k=>`<div class="fitem"><div style="flex:1">${esc(S.words[k].tr)}</div><div class="ar">${esc(arOf(S.words[k]))}</div></div>`).join('')||'<div class="mu">Tüm sorular doğru!</div>'}</div></div>
+      <button class="w" onclick="tab('tests')">Testlere dön</button>`;
+  }
+  const q=Q.qs[Q.i],chosen=q.picked;
+  const ask=Q.dir==='ar'
+    ?`<div class="ar" style="font-size:34px;margin:12px 0;text-align:center">${esc(q.ask)}</div>`
+    :`<div style="font-size:24px;margin:12px 0;text-align:center">${esc(q.ask)}</div>`;
+  let h=`<div class="card qcard"><div class="qnum">${Q.i+1} / ${Q.total}</div>${ask}</div>`;
+  q.opts.forEach((o,k)=>{
+    let cls='opt';
+    if(chosen!==undefined){if(o===q.ans)cls+=' ok';else if(k===chosen)cls+=' bad'}
+    h+=`<button class="${cls} ${Q.dir==='tr'?'ar':''}" onclick="pick(${k})">${esc(o)}</button>`;
+  });
+  if(chosen!==undefined)h+=`<button class="w" style="margin-top:8px" onclick="nextQ()">${Q.i+1<Q.total?'Sonraki':'Sonucu gör'}</button>`;
+  return h;
+}
+function pick(k){
+  const q=Q.qs[Q.i];if(q.picked!==undefined)return;
+  q.picked=k;
+  if(q.opts[k]===q.ans)Q.score++;else Q.wrong.push(q.k);
+  render();
+}
+function nextQ(){Q.i++;render()}
+function vProfile(){
+  return `<div class="card"><b>Adınız</b><div class="btnrow" style="margin-top:8px"><input type="text" id="pname" value="${esc(S.name)}" style="flex:1"><button onclick="setName()">Kaydet</button></div></div>
+  <div class="card"><b>Yeni sınıf ekle</b><input type="text" id="cname" placeholder="Sınıf adı" style="margin:8px 0"><input type="text" id="cdesc" placeholder="Açıklama (isteğe bağlı)" style="margin-bottom:8px"><button class="w" onclick="addClass()">Sınıf ekle</button></div>
+  <div class="card"><b>Kelime listesi ekle</b><div class="mu" style="margin:6px 0 10px">Üç biçimli fiil: <b>mazi - muzari - masdar ; Türkçe</b><br>Tek biçimli isim: <b>Arapça ; Türkçe</b></div>
+    <textarea id="imp" rows="5" placeholder="قَالَ - يَقُولُ - قَوْلٌ ; Demek"></textarea>
+    <button class="w" style="margin-top:8px" onclick="importWords()">Kelimeleri ekle</button>
+    <div class="mu" style="margin-top:8px">Şu an ${S.words.length} kelime var.</div></div>
+  <div class="card"><b>Kelimeleri temizle</b><div class="mu" style="margin:6px 0 10px">Tüm kelimeleri, ilerlemeyi ve test sonuçlarını siler. Dosyalar kalır.</div><button class="danger w" onclick="clearWords()">Tüm kelimeleri sil</button></div>
+  <div class="card"><b>İlerlemeyi sıfırla</b><div class="mu" style="margin:6px 0 10px">Tamamlanan işaretleri, izlenenleri ve test sonuçlarını siler.</div><button class="ghost w" onclick="resetProgress()">Sıfırla</button></div>`;
+}
+function setName(){S.name=$('#pname').value.trim()||'Kullanıcı';save();alert('Kaydedildi.');render()}
+function addClass(){
+  const n=$('#cname').value.trim();if(!n)return alert('Sınıf adı yazın.');
+  S.classes.push({id:uid(),name:n,desc:$('#cdesc').value.trim()});save();alert('Sınıf eklendi.');render();
+}
+function importWords(){
+  let added=0;
+  for(const l of $('#imp').value.split('\n').map(s=>s.trim()).filter(Boolean)){
+    const p=l.split(';');if(p.length<2)continue;
+    const tr=p.slice(1).join(';').trim(),forms=p[0].split(' - ').map(s=>s.trim()).filter(Boolean);
+    if(!forms.length||!tr)continue;
+    S.words.push({forms,tr});added++;
+  }
+  save();alert(added+' kelime eklendi.');render();
+}
+async function clearWords(){
+  if(!confirm('Tüm kelimeler silinsin mi? Bu işlem geri alınamaz.'))return;
+  for(const k in S.media)await mdel(+k);
+  S.words=[];S.done={};S.tests=[];S.media={};save();render();
+}
+function resetProgress(){
+  if(confirm('İlerleme, izlenenler ve test sonuçları silinsin mi?')){S.done={};S.tests=[];S.watched={};save();render()}
+}
+const VIEWS={home:vHome,words:vWords,list:vList,word:vWord,bundle:vBundle,edit:vEdit,classes:vClasses,class:vClass,
+  lessons:vLessons,item:vItem,files:vFiles,tests:vTests,quiz:vQuiz,profile:vProfile};
+function render(){
+  if((view==='word'||view==='edit')&&!S.words[arg]){view='words';arg=null}
+  if(view==='class'&&!clsOf(arg)){view='classes';arg=null}
+  if(view==='item'&&!findItem(arg?.cid,arg?.lid,arg?.iid)){view='classes';arg=null}
+  $('#back').classList.toggle('hide',!stack.length);
+  $('#back').onclick=back;
+  $('#title').textContent=titleOf();
+  $('#nav').innerHTML=TABS.map(([k,l,ic])=>`<a class="${(GRP[k]||[k]).includes(view)?'on':''}" onclick="tab('${k}')"><span class="i">${ic}</span>${l}</a>`).join('');
+  $('#app').innerHTML=VIEWS[view](arg)+(view==='tests'?`<button class="fab" onclick="openSheet()">+ Yeni Test</button>`:'');
+  if(view==='word')loadPlayer(arg);
+  if(view==='item')loadItem();
+  if(view==='bundle')loadFiles(bkey(arg));
+  if(view==='files')loadFiles(arg.key);
+  renderSheet();
+}
+
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
