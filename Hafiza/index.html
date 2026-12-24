@@ -399,4 +399,62 @@ function vQuiz(){
 function pick(k){
   if(Q.picked!==undefined)return;
   Q.picked=k;
-  if(Q.qs[Q.
+  if(Q.qs[Q.i].opts[k]===Q.qs[Q.i].ans)Q.score++;
+  render();
+}
+function nextQ(){
+  Q.i++;Q.picked=undefined;
+  if(Q.i>=Q.qs.length){S.tests.push(Math.round(Q.score*100/Q.qs.length));save()}
+  render();
+}
+
+function vProfile(){
+  return `<div class="card"><b>Kelime listesi ekle</b>
+      <div class="mu" style="margin:6px 0 10px">
+        Üç biçimli fiil: <b>mazi - muzari - masdar ; Türkçe</b><br>
+        Tek biçimli isim: <b>Arapça ; Türkçe</b><br>
+        Örnek: قَالَ - يَقُولُ - قَوْلٌ ; Demek
+      </div>
+      <textarea id="imp" rows="6" placeholder="قَالَ - يَقُولُ - قَوْلٌ ; Demek"></textarea>
+      <button style="width:100%;margin-top:10px" onclick="importWords()">Kelimeleri ekle</button>
+      <div class="mu" style="margin-top:8px">Şu an ${S.words.length} kelime var.</div></div>
+    <div class="card"><b>Kelimeleri temizle</b>
+      <div class="mu" style="margin:6px 0 10px">Tüm kelimeleri, ilerlemeyi ve test sonuçlarını siler. Medya dosyaları kalır.</div>
+      <button class="danger" style="width:100%" onclick="clearWords()">Tüm kelimeleri sil</button></div>
+    <div class="card"><b>İlerlemeyi sıfırla</b>
+      <div class="mu" style="margin:6px 0 10px">Tamamlanan işaretleri ve test sonuçlarını siler.</div>
+      <button class="ghost" style="width:100%" onclick="resetProgress()">Sıfırla</button></div>`;
+}
+
+function importWords(){
+  const lines=$('#imp').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  let added=0;
+  for(const l of lines){
+    const p=l.split(';');
+    if(p.length<2)continue;
+    const tr=p.slice(1).join(';').trim();
+    const forms=p[0].split(' - ').map(s=>s.trim()).filter(Boolean);
+    if(!forms.length||!tr)continue;
+    S.words.push({forms,tr});
+    added++;
+  }
+  save();
+  alert(added+' kelime eklendi.');
+  render();
+}
+
+async function clearWords(){
+  if(!confirm('Tüm kelimeler silinsin mi? Bu işlem geri alınamaz.'))return;
+  S.words=[];S.done={};S.tests=[];S.media={};
+  save();render();
+}
+
+function resetProgress(){
+  if(confirm('İlerleme ve test sonuçları silinsin mi?')){S.done={};S.tests=[];save();render()}
+}
+
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
