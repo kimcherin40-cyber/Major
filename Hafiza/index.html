@@ -94,7 +94,106 @@ video,audio{width:100%;margin-top:8px;border-radius:12px}
 <nav id="nav"></nav>
 <div id="over"></div>
 <script>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Hafıza Teknikleri ile Kur'an Arapçası</title>
+<style>
+:root{--p:#0f7a74;--p2:#4fb9ad;--bg:#f0f3f6;--tx:#1d2733;--mu:#6b7785;--bd:#dfe5ea;--ok:#2e7d6f;--soft:#e8f3f2;--navy:#1b2a41}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--tx);padding:56px 0 70px;min-height:100vh}
+header{position:fixed;top:0;left:0;right:0;height:56px;background:#fff;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:10px;padding:0 14px;font-size:17px;font-weight:600;z-index:5}
+.back{font-size:22px;cursor:pointer;width:28px}
+.logo{width:30px;height:30px;flex:none}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--navy)}
+main{padding:14px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;padding:6px 0 8px;z-index:5}
+nav a{flex:1;font-size:11px;color:var(--mu);text-align:center;cursor:pointer}
+nav a.on{color:var(--p);font-weight:600}
+nav .i{font-size:19px;display:block;margin-bottom:2px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:18px;padding:14px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.num{font-size:26px;font-weight:700;color:var(--p)}
+.mu{color:var(--mu);font-size:13px}
+.bar{height:7px;background:#e4efee;border-radius:8px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--p)}
+.row{display:flex;align-items:center;gap:12px}
+.ico{width:50px;height:50px;border-radius:14px;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--p);font-weight:700;flex:none;font-size:14px}
+.hero{background:linear-gradient(120deg,#0f7a74,var(--p2));color:#fff;border-radius:18px;padding:18px;margin-bottom:12px}
+.hero h2{margin:0 0 6px;font-size:19px;line-height:1.3}
+.hero p{margin:0;opacity:.9;font-size:13px}
+h3{margin:18px 4px 8px;font-size:16px;color:#34404d}
+.acc{background:#fff;border:1px solid var(--bd);border-radius:16px;margin-bottom:10px;overflow:hidden}
+.acc .top{padding:14px;display:flex;align-items:center;cursor:pointer}
+.acc .sub{display:none;border-top:1px solid var(--bd)}
+.acc.open .sub{display:block}
+.item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #f0f3f6;cursor:pointer}
+.item:last-child{border-bottom:none}
+.play{width:38px;height:38px;border-radius:50%;border:2px solid #cfe3e0;display:flex;align-items:center;justify-content:center;color:var(--p);flex:none;font-size:14px}
+.play.done{background:#eef7f5;border-color:var(--ok);color:var(--ok)}
+.ar{font-size:21px;direction:rtl;text-align:right}
+button,.btn{background:var(--p);color:#fff;border:none;border-radius:12px;padding:10px 14px;font-size:14px;cursor:pointer;display:inline-block;text-align:center}
+button.ghost,.btn.ghost{background:#fff;color:var(--p);border:1px solid var(--p)}
+button.danger{background:#fff;color:#c94f4f;border:1px solid #c94f4f}
+button.sel{background:#e3f4ef;color:var(--p);border:2px solid var(--p)}
+button.w{width:100%}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+textarea,input[type=text],input[type=number]{width:100%;border:1px solid var(--bd);border-radius:12px;padding:10px;font:inherit;background:#fff}
+video,audio{width:100%;margin-top:8px;border-radius:12px}
+.form{padding:10px 0;border-bottom:1px solid #f0f3f6;text-align:center}
+.form:last-child{border-bottom:none}
+.form .ar{font-size:28px;text-align:center}
+.opt{display:block;width:100%;text-align:left;background:#fff;color:var(--tx);border:1px solid var(--bd);margin-bottom:8px;font-size:15px;padding:14px}
+.opt.ok{background:#e3f4ef;border-color:var(--ok)}
+.opt.bad{background:#fbe6e6;border-color:#c94f4f}
+.fitem{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #f0f3f6;font-size:13px}
+.fitem:last-child{border-bottom:none}
+.tag{font-size:12px;color:var(--p);margin-right:12px}
+.hide{display:none}
+.tcard{display:flex;gap:14px;align-items:flex-start}
+.pc{width:64px;height:64px;border-radius:50%;background:var(--soft);color:var(--p);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;flex:none}
+.tmeta{flex:1;min-width:0}
+.tline{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;margin-top:4px}
+.ok-t{color:var(--p)}
+.lock{opacity:.8}
+.lock .ico{background:#e4e8ea;color:#5b6670}
+.fab{position:fixed;right:16px;bottom:80px;background:var(--p);color:#fff;border:none;border-radius:28px;padding:14px 22px;font-size:16px;box-shadow:0 6px 18px rgba(15,122,116,.35);z-index:6;cursor:pointer}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:9;display:flex;align-items:flex-end}
+.sheet{background:#eef5f4;width:100%;border-radius:26px 26px 0 0;padding:20px 18px 26px;max-height:92vh;overflow:auto}
+.sheet h2{margin:0 0 4px;font-size:19px;line-height:1.3}
+.sheet .sub2{color:var(--mu);font-size:14px;margin-bottom:14px}
+.sheet label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+.rng{display:flex;align-items:center;gap:10px;text-align:center}
+.rng input{text-align:center;font-size:18px}
+.rng small{display:block;color:var(--mu);font-size:12px;text-align:center}
+.mode{display:flex;flex-direction:column;gap:8px}
+.mode button{background:#fff;color:var(--tx);border:1px solid #cfd8dc;text-align:center;font-size:15px}
+.mode button.sel{background:#e3f4ef;color:var(--p);border:2px solid var(--p)}
+.gl{background:var(--p);color:#fff;border-radius:16px;padding:16px;font-size:16px;text-align:center;margin-top:18px;cursor:pointer}
+.qcard{text-align:center;padding:18px 14px}
+.qnum{color:var(--mu);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <span class="back hide" id="back">←</span>
+  <span class="brand">
+    <svg class="logo" viewBox="0 0 120 120"><path d="M60 10 L108 110 L86 110 L76 88 L62 88 L60 84 L58 88 L44 88 L34 110 L12 110 Z" fill="#1b2a41"/><path d="M60 52 L78 92 L66 92 L60 80 Z" fill="#fff"/><path d="M78 92 L84 92 L84 110 L78 110 Z" fill="#fff"/></svg>
+    <span id="title"></span>
+  </span>
+</header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="over"></div>
+<script>
 /*PARCA2*/
+</script>
+</body>
+</html>
 </script>
 </body>
 </html>
