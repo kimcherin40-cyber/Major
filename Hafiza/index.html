@@ -101,6 +101,7 @@ S.tests=S.tests||[];S.lessons=S.lessons||{};S.files=S.files||{};S.watched=S.watc
 function save(){localStorage.setItem('hafiza-v2',JSON.stringify(S))}
 
 const LOCKED=["Hafıza Teknikleri İle Metin Ezberleme Eğitimi","Etekellemul Arabiyye Egitimi","Hafıza Teknikleri İle Kur'anî Nahiv Eğitimi","Hafıza Teknikleri İle Kur'an Kelimelerini Ezberleme","Offline Hafıza Teknikleriyle Kur’anî Nahiv Eğitimi","Hafıza Teknikleri İle Dinî İlimler","Offline Hafıza Teknikleri İle Kur'an Edatları Eğitimi"];
+  LOCKED.forEach((n,k)=>{if(!S.classes.some(c=>c.name===n))S.classes.push({id:'ders'+k,name:n,desc:''})});LOCKED.length=0;save();
 
 let DB;
 const dbp=new Promise((res,rej)=>{
