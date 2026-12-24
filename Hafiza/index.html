@@ -307,4 +307,134 @@ function vLessons(cid){
   ls.forEach((l,k)=>{
     const d=l.items.filter(x=>S.watched[x.id]).length,n=l.items.length,open=openL.has(l.id);
     const items=l.items.map(x=>`<div class="item" onclick="go('item',{cid:'${cid}',lid:'${l.id}',iid:'${x.id}'})"><div class="play ${S.watched[x.id]?'done':''}">${S.watched[x.id]?'✓':'▶'}</div><div style="flex:1;min-width:0">${esc(x.name)}</div></div>`).join('')||'<div class="item mu">Madde yok</div>';
-    h+=
+    h+=`<div class="acc ${open?'open':''}"><div class="top" onclick="toggleL('${l.id}')"><div style="flex:1"><b>${k+1}. Ders: ${esc(l.name)}</b><div class="mu">${d} / ${n}</div><div class="bar"><i style="width:${pct(d,n)}%"></i></div></div><div class="mu" style="font-size:20px;margin-left:10px">${open?'⌃':'⌄'}</div></div>
+    <div class="sub">${items}
+      <div class="card" style="margin:10px;background:#f7fafb"><input type="text" id="ni-${l.id}" placeholder="Madde adı (ör. 1. video)" style="margin-bottom:8px">
+        <div class="btnrow"><label class="btn">Video / ses ekle<input type="file" accept="video/*,audio/*" hidden onchange="addItem('${cid}','${l.id}',this.files[0])"></label><button class="danger" onclick="delLesson('${cid}','${l.id}')">Dersi sil</button></div>
+      </div>
+    </div></div>`;
+  });
+  return h;
+}
+function addLesson(cid){
+  const n=$('#newL').value.trim();if(!n)return alert('Ders adı yazın.');
+  S.lessons[cid]=[...(S.lessons[cid]||[]),{id:uid(),name:n,items:[]}];save();render();
+}
+async function addItem(cid,lid,f){
+  if(!f)return;
+  const name=($('#ni-'+lid).value.trim())||f.name;
+  const id=uid();await fset(id,{blob:f,name:f.name,type:f.type});
+  S.lessons[cid]=(S.lessons[cid]||[]).map(l=>l.id===lid?{...l,items:[...l.items,{id,name}]}:l);
+  save();render();
+}
+async function delLesson(cid,lid){
+  if(!confirm('Ders ve içindeki tüm maddeler silinsin mi?'))return;
+  const l=findLesson(cid,lid);
+  if(l)for(const x of l.items){await fdel(x.id);delete S.watched[x.id]}
+  S.lessons[cid]=(S.lessons[cid]||[]).filter(x=>x.id!==lid);save();render();
+}
+function vItem(a){
+  const x=findItem(a.cid,a.lid,a.iid);
+  if(!x)return '<div class="card">Madde bulunamadı.</div>';
+  return `<div class="card"><div id="ibox" class="mu">Yükleniyor…</div></div>
+  <button class="danger w" onclick="delItem('${a.cid}','${a.lid}','${a.iid}')">Maddeyi sil</button>`;
+}
+async function loadItem(){
+  const el=$('#ibox');if(!el)return;
+  const x=findItem(arg.cid,arg.lid,arg.iid);if(!x)return;
+  const r=await fget(x.id).catch(()=>null);
+  if(!el.isConnected)return;
+  if(!r){el.textContent='Dosya bulunamadı.';return}
+  const url=URL.createObjectURL(r.blob);
+  const isV=(r.type||'').startsWith('video');
+  el.innerHTML=`<b style="color:var(--tx)">${esc(x.name)}</b>`+(isV
+    ?`<video controls playsinline src="${url}" onplay="markW('${x.id}')"></video>`
+    :`<audio controls src="${url}" style="width:100%" onplay="markW('${x.id}')"></audio>`);
+}
+async function delItem(cid,lid,iid){
+  if(!confirm('Bu madde silinsin mi?'))return;
+  await fdel(iid);
+  S.lessons[cid]=(S.lessons[cid]||[]).map(l=>l.id===lid?{...l,items:l.items.filter(x=>x.id!==iid)}:l);
+  delete S.watched[iid];save();back();
+}
+
+// ---------- TESTLER ----------
+function vTests(){
+  if(S.words.length<4)return '<div class="card">Test için en az 4 kelime gerekir. Profil sekmesinden ekleyin.</div>';
+  return `<div class="card"><div class="row"><div class="ico">?</div><div><b>Kelime Testi</b><div class="mu">10 soru · rastgele</div></div></div>
+  <button class="w" style="margin-top:12px" onclick="startQuiz()">Teste başla</button></div>`;
+}
+function startQuiz(){
+  const idx=[...S.words.keys()].sort(()=>Math.random()-.5).slice(0,Math.min(10,S.words.length));
+  Q={score:0,i:0,picked:undefined,qs:idx.map(k=>{
+    const ans=S.words[k].tr;
+    const others=S.words.filter((_,j)=>j!==k).sort(()=>Math.random()-.5).slice(0,3).map(x=>x.tr);
+    return {idx:k,ans,opts:[ans,...others].sort(()=>Math.random()-.5)};
+  })};
+  go('quiz');
+}
+function vQuiz(){
+  if(Q.i>=Q.qs.length){
+    const pc=Math.round(Q.score*100/Q.qs.length);
+    return `<div class="card" style="text-align:center"><div class="num">${Q.score}/${Q.qs.length}</div><div class="mu">%${pc} başarı</div></div><button class="w" onclick="S.tests.push(${pc});save();tab('tests')">Bitti</button>`;
+  }
+  const q=Q.qs[Q.i],w=S.words[q.idx];
+  let h=`<div class="card" style="text-align:center"><div class="mu">${Q.i+1} / ${Q.qs.length}</div><div class="ar" style="font-size:32px;margin:12px 0">${esc(arOf(w))}</div></div>`;
+  q.opts.forEach((o,k)=>{
+    let cls='opt';
+    if(Q.picked!==undefined){if(o===q.ans)cls+=' ok';else if(k===Q.picked)cls+=' bad'}
+    h+=`<button class="${cls}" onclick="pick(${k})">${esc(o)}</button>`;
+  });
+  if(Q.picked!==undefined)h+=`<button class="w" style="margin-top:8px" onclick="nextQ()">${Q.i+1<Q.qs.length?'Sonraki':'Sonucu gör'}</button>`;
+  return h;
+}
+function pick(k){if(Q.picked!==undefined)return;Q.picked=k;if(Q.qs[Q.i].opts[k]===Q.qs[Q.i].ans)Q.score++;render()}
+function nextQ(){Q.i++;Q.picked=undefined;render()}
+
+// ---------- PROFİL ----------
+function vProfile(){
+  return `<div class="card"><b>Adınız</b><div class="btnrow" style="margin-top:8px"><input type="text" id="pname" value="${esc(S.name)}" style="flex:1"><button onclick="setName()">Kaydet</button></div></div>
+  <div class="card"><b>Yeni sınıf ekle</b>
+    <input type="text" id="cname" placeholder="Sınıf adı" style="margin:8px 0"><input type="text" id="cdesc" placeholder="Açıklama (isteğe bağlı)" style="margin-bottom:8px">
+    <button class="w" onclick="addClass()">Sınıf ekle</button></div>
+  <div class="card"><b>Kelime listesi ekle</b>
+    <div class="mu" style="margin:6px 0 10px">Üç biçimli fiil: <b>mazi - muzari - masdar ; Türkçe</b><br>Tek biçimli isim: <b>Arapça ; Türkçe</b></div>
+    <textarea id="imp" rows="5" placeholder="قَالَ - يَقُولُ - قَوْلٌ ; Demek"></textarea>
+    <button class="w" style="margin-top:8px" onclick="importWords()">Kelimeleri ekle</button>
+    <div class="mu" style="margin-top:8px">Şu an ${S.words.length} kelime var.</div></div>
+  <div class="card"><b>Kelimeleri temizle</b><div class="mu" style="margin:6px 0 10px">Tüm kelimeleri, ilerlemeyi ve test sonuçlarını siler. Dosyalar kalır.</div>
+    <button class="danger w" onclick="clearWords()">Tüm kelimeleri sil</button></div>
+  <div class="card"><b>İlerlemeyi sıfırla</b><div class="mu" style="margin:6px 0 10px">Tamamlanan işaretleri, izlenenleri ve test sonuçlarını siler.</div>
+    <button class="ghost w" onclick="resetProgress()">Sıfırla</button></div>`;
+}
+function setName(){S.name=$('#pname').value.trim()||'Kullanıcı';save();alert('Kaydedildi.');render()}
+function addClass(){
+  const n=$('#cname').value.trim();if(!n)return alert('Sınıf adı yazın.');
+  S.classes.push({id:uid(),name:n,desc:$('#cdesc').value.trim()});save();alert('Sınıf eklendi.');render();
+}
+function importWords(){
+  const lines=$('#imp').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  let added=0;
+  for(const l of lines){
+    const p=l.split(';');if(p.length<2)continue;
+    const tr=p.slice(1).join(';').trim();
+    const forms=p[0].split(' - ').map(s=>s.trim()).filter(Boolean);
+    if(!forms.length||!tr)continue;
+    S.words.push({forms,tr});added++;
+  }
+  save();alert(added+' kelime eklendi.');render();
+}
+async function clearWords(){
+  if(!confirm('Tüm kelimeler silinsin mi? Bu işlem geri alınamaz.'))return;
+  for(const k in S.media)await mdel(+k);
+  S.words=[];S.done={};S.tests=[];S.media={};save();render();
+}
+function resetProgress(){
+  if(confirm('İlerleme, izlenenler ve test sonuçları silinsin mi?')){S.done={};S.tests=[];S.watched={};save();render()}
+}
+
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
