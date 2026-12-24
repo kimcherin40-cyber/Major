@@ -311,7 +311,7 @@ function vClasses(){return `<h3 style="margin-top:4px">Sınıflarım</h3>${class
   <div class="card" style="cursor:pointer" onclick="tab('profile')"><div class="row"><div class="ico">+</div><div><b>Yeni sınıf ekle</b><div class="mu">Profil sekmesinden ekleyebilirsiniz</div></div></div></div>`}
 function opt(ic,t,d,fn){return `<div class="card" style="cursor:pointer" onclick="${fn}"><div class="row"><div class="ico">${ic}</div><div style="flex:1"><b>${t}</b><div class="mu">${d}</div></div><div style="font-size:22px;color:var(--mu)">›</div></div></div>`}
 function vClass(id){const c=clsOf(id);
-  return `<div class="hero"><h2>${esc(c.name)}</h2><p>${esc(c.desc||'')}</p></div>
+  return `<div class="hero"><h2>${esc(c.name)}</h2><p>${esc(c.desc||'')}</p></div><button class="ghost w" onclick="renameClass('${id}')">Sınıf adını değiştir</button>
   ${opt('A Z','Kelime Videoları','Kelime videolarını izleyin',"go('words')")}
   ${opt('▶','Ders Videoları','Video derslerine erişin',`go('lessons','${id}')`)}
   ${opt('📄','Ders Notları','PDF ve metin ders notları',`go('files',{key:'${id}:notes',title:'Ders Notları'})`)}
