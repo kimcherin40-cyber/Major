@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -386,7 +386,7 @@
     </div>
 </header>
 
-<button class="btn btn-primary" style="width:100%;margin-bottom:12px" onclick="const p=document.getElementById('homeHelp');p.hidden=!p.hidden">📲 Ana ekrana ekle</button>
+<button id="homeBtn" class="btn btn-primary" style="width:100%;margin-bottom:12px" onclick="const p=document.getElementById('homeHelp');p.hidden=!p.hidden">📲 Ana ekrana ekle</button>
 <div id="homeHelp" class="card" hidden style="line-height:1.6;font-size:.9rem">
 <strong>iPhone (Safari):</strong> Bu sayfanın bağlantısını Safari’de açın, Paylaş düğmesine, sonra “Ana Ekrana Ekle”ye dokunun.<br>
 <strong>Android (Chrome):</strong> Bağlantıyı Chrome’da açın, ⋮ menüsünden “Ana ekrana ekle”yi seçin.
@@ -1064,5 +1064,14 @@ const _ct=checkTyped;checkTyped=function(){_ct();if(document.getElementById('typ
     loadFlashcard();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{if(!localStorage.getItem('offline_ok')){showToast('Çevrimdışı kullanıma hazır ✓');localStorage.setItem('offline_ok','1')}});</script>
+<style>@media (display-mode: standalone){#homeBtn,#homeHelp{display:none!important}}</style>
+<script>
+(function(){
+  const i=document.getElementById('typeInput');
+  function show(){ if(document.activeElement===i) document.getElementById('typeDirBtn').scrollIntoView({block:'start'}); }
+  i.addEventListener('focus',()=>setTimeout(show,350));
+  if(window.visualViewport) visualViewport.addEventListener('resize',()=>setTimeout(show,50));
+})();
+</script>
 </body>
 </html>
