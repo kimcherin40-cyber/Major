@@ -121,7 +121,7 @@ const dbDel=(st,k)=>dbp.then(()=>new Promise(res=>{const t=DB.transaction(st,'re
 const mget=k=>dbGet('media',PX()+k),mset=(k,v)=>dbSet('media',PX()+k,v),mdel=k=>dbDel('media',PX()+k);
 const fget=k=>dbGet('files',k),fset=(k,v)=>dbSet('files',k,v),fdel=k=>dbDel('files',k);
 
-const TOTAL=1000,GS=100,SS=10;
+const TOTAL=10000,GS=100,SS=10;
 const TABS=[['home','Ana Sayfa','⌂'],['words','Kelimeler','A'],['classes','Sınıflarım','🎓'],['tests','Testler','?'],['profile','Profil','👤']];
 const GRP={words:['words','list','word','bundle','edit'],classes:['classes','class','lessons','item','files'],tests:['tests','quiz']};
 const TITLES={home:'Hafıza Teknikleri',words:'Kelimeler',classes:'Sınıflarım',tests:'Testler',profile:'Profil',quiz:'Test'};
